@@ -127,6 +127,34 @@ plain secret (shown once at creation) and can compute `SHA256(secret)` itself.
 `X-Nexus-Event` carries the event name. A failed delivery is logged as failed —
 never reported as success.
 
+## Instant push to an app backend (v1.2.0)
+
+Panel-registered webhooks live in the ephemeral JSON data file, so a redeploy
+wipes them. The env-configured push survives redeploys and is the primary
+instant path for a connected app backend (KBD is the first):
+
+- `NEXUS_PUSH_URL` — e.g. `https://kbd-esports-backend.onrender.com/nexus/webhook`.
+  When unset, no push is sent and behaviour is exactly as before (webhooks +
+  app polling/tick only).
+- `NEXUS_PUSH_SECRET` — shared secret with the receiving backend. When set,
+  the push carries `X-Nexus-Signature: sha256=<hex>` with the same convention
+  as webhooks (`HMAC-SHA256( SHA256(secret), raw_body )`). When unset the push
+  is sent unsigned — the receiver MUST re-verify the payment against Nexus
+  with its own API key before acting; the push is only a trigger, never a
+  credit decision.
+
+Every payment transition fires BOTH channels (registered webhooks + env push)
+through one helper, so no event is fired twice on one channel or dropped on
+the other. Events pushed: `payment_matched` (SMS matched at SMS time AND at
+create time — a create-time match used to fire nothing, so the app only
+learned about it at its next tick), `payment_failed` (mismatch flags, bad
+TrxID format, duplicate TrxID, manual reject), `payment_verified` (manual
+approve). Body: `{ event, app_id, payment: { id, provider, trxid, amount,
+status, credited }, sent_at }`. Delivery timeout 5s; failures are logged to
+the server console only and never break the request that triggered them. The
+app's poll/tick remains the safety net for any missed push. The v1 API
+contract is unchanged — this adds no v1 endpoint and no new payment status.
+
 ## Automation (WHEN / IF / THEN)
 
 - `POST /api/automation/rules` — session, `{ name, when_event, conditions[], then_action }`.

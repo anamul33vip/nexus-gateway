@@ -54,6 +54,12 @@ Events are emitted with `fireWebhook(event, payload)` (see the existing
 the event happens, one entry in the webhook section of `API.md`, and
 one option in the panel's automation rule `WHEN` list if the event
 should be usable in rules. Deliveries stay HMAC-signed the same way.
+Since v1.2.0 every payment event also goes through
+`notifyPaymentEvent()`, which fires the registered webhooks AND the
+env-configured app-backend push (`NEXUS_PUSH_URL` / `NEXUS_PUSH_SECRET`)
+— add the event there, never a bare `deliverWebhook()` call, or the
+push channel will silently miss it. The push is only a trigger: the
+receiving backend must re-verify against Nexus with its API key.
 
 ### 4. New automation action
 Actions live in the automation runner (`doAction` / the rule `THEN`
