@@ -29,7 +29,7 @@ var url = require('url');
 
 var PORT = parseInt(process.env.PORT || '3000', 10);
 var DATA_DIR = process.env.NEXUS_DATA_DIR || path.join(__dirname, 'data');
-var VERSION = '1.0.0-phase1';
+var VERSION = '1.1.0-phase1';
 
 try { fs.mkdirSync(DATA_DIR, { recursive: true }); } catch (e) {}
 
@@ -49,7 +49,24 @@ function normPhone(p) {
 }
 function normTrx(s) { return String(s || '').toUpperCase().trim(); }
 
-/* TrxID formats — verified from KBD backend (server.js TRX):
+/* ============ EXTENSION POINT 1 — PAYMENT PROVIDERS ============
+ * ALL provider knowledge lives in this one section — nowhere else in
+ * server.js may hardcode a provider name, a TrxID shape, or an SMS
+ * format. The three pieces, in order:
+ *   1. TRX below — one regex per provider (the TrxID shape).
+ *   2. validateTrxId() — looks the provider up in TRX; unknown
+ *      provider -> { ok:false, reason:'unknown_provider' }.
+ *   3. parseSms() — detects the provider from the SMS text and
+ *      extracts { provider, amount, trxid, sender_number }.
+ * HOW TO ADD A FUTURE PROVIDER (e.g. Upay): (a) add one TRX regex
+ * here; (b) add its SMS shape to parseSms() (detect by its sender
+ * name / keyword); (c) add its name to the provider allow-lists in
+ * the session POST /api/payments and the v1 POST /api/v1/payments
+ * (both check the same list — keep them identical); (d) add a row to
+ * the panel provider <select> in index.html and one line to API.md.
+ * Nothing else changes: matching, flags, wallet credit, webhooks,
+ * automation and the v1 contract are all provider-agnostic.
+ * TrxID formats — verified from KBD backend (server.js TRX):
  * bKash 10 alphanumeric, Nagad 8 alphanumeric, Rocket 10 digits. */
 var TRX = {
   bkash: /^[A-Za-z0-9]{10}$/,
@@ -421,8 +438,22 @@ function appByApiKey(req) {
 function findUser(id) { var f = null; db.users.forEach(function (u) { if (u.id === id) { f = u; } }); return f; }
 function findPayment(id) { var f = null; db.payments.forEach(function (p) { if (p.id === id) { f = p; } }); return f; }
 
-/* Try to match a pending payment against a parsed SMS. Returns the
- * payment (mutated + saved by caller) or null. Never credits on mismatch. */
+/* ============ EXTENSION POINT 2 — PAYMENT STATUS MACHINE ============
+ * Statuses (the full set — never invent a new one without adding it
+ * here and to the panel badge() colours): PENDING_REVIEW (created,
+ * waiting for an SMS), SMS_MATCHED (SMS matched + wallet credited),
+ * REJECTED (bad TrxID format / duplicate TrxID / manual reject),
+ * EXPIRED (pending past payment_expiry_minutes, set by the sweep).
+ * Transitions live in exactly two functions: attemptMatch() below
+ * (PENDING_REVIEW -> SMS_MATCHED, or flags on mismatch — it NEVER
+ * credits on a mismatch) and matchExistingSms() (same logic, run when
+ * a payment is created after its SMS already arrived). The wallet
+ * credit logic lives in exactly one function — creditWallet() with
+ * ledger idempotency key provider:TRXID (one credit ever per TrxID). The
+ * v1 verify endpoint answers "credited?" from this state, and the v1
+ * GET exposes status + flags + reject_reason. HOW TO EXTEND: a new
+ * status needs a transition here, a badge colour in index.html, and
+ * a line in API.md — never a second credit path. */
 function attemptMatch(payment, sms) {
   if (!payment || !sms || !sms.trxid) { return null; }
   if (String(payment.provider).toLowerCase() !== String(sms.provider || '').toLowerCase()) { return null; }
@@ -1091,10 +1122,67 @@ function route(req, res, body) {
     if (!ak) { return err(res, 401, 'invalid_api_key'); }
     if (method === 'GET' && pathname.indexOf('/api/v1/payments/') === 0) {
       var trx = decodeURIComponent(pathname.split('/')[4] || '');
+      /* ?payment_id= returns ONE exact payment of this app (used by
+       * integrations that stored the payment id at create time — a
+       * TrxID lookup can return a different record when the same
+       * TrxID was later re-submitted as a duplicate). Without it,
+       * the last matching payment of this app wins. */
+      var pid = q && q.payment_id ? String(q.payment_id) : '';
       var foundP = null;
-      db.payments.forEach(function (p) { if (normTrx(p.trxid) === normTrx(trx) && p.app_id === (ak.app ? ak.app.id : '')) { foundP = p; } });
+      db.payments.forEach(function (p) {
+        if (p.app_id !== (ak.app ? ak.app.id : '')) { return; }
+        if (pid) { if (p.id === pid) { foundP = p; } return; }
+        if (normTrx(p.trxid) === normTrx(trx)) { foundP = p; }
+      });
       if (!foundP) { return err(res, 404, 'payment_not_found'); }
-      return ok(res, { payment: { trxid: foundP.trxid, provider: foundP.provider, amount: foundP.amount, status: foundP.status, credited: foundP.credited } });
+      return ok(res, { payment: { id: foundP.id, trxid: foundP.trxid, provider: foundP.provider, amount: foundP.amount, status: foundP.status, credited: foundP.credited,
+        sender_number: foundP.sender_number || '', receiver_account: foundP.receiver_account || '',
+        flags: foundP.flags || {}, error_code: foundP.error_code || null, reject_reason: foundP.reject_reason || '' } });
+    }
+    if (method === 'POST' && pathname === '/api/v1/payments') {
+      /* External create — same validation + match behaviour as the session
+       * POST /api/payments, but authenticated by the app's API key and
+       * scoped to that app. The payment belongs to the key owner's user
+       * (the account whose Gateway device reports the SMS), so an SMS
+       * reported by that user's device can match it. Invalid format ->
+       * saved REJECTED / invalid_trxid_format; duplicate TrxID ->
+       * saved REJECTED / duplicate_trxid; otherwise PENDING_REVIEW and
+       * an immediate match if the SMS was already reported. */
+      var provider = String(body.provider || '').toLowerCase().trim();
+      var trxid = normTrx(body.trxid);
+      var amount = num(body.amount, NaN);
+      if (['bkash', 'nagad', 'rocket'].indexOf(provider) < 0) { return err(res, 400, 'unknown_provider'); }
+      if (isNaN(amount) || amount <= 0) { return err(res, 400, 'invalid_amount'); }
+      var v = validateTrxId(provider, trxid);
+      var pay = { id: uid('pay'), user_id: ak.key.user_id, app_id: ak.app ? ak.app.id : '',
+        provider: provider, trxid: trxid, amount: amount,
+        sender_number: String(body.sender_number || ''), receiver_account: String(body.receiver_account || ''),
+        status: 'PENDING_REVIEW', credited: false, flags: {}, error_code: null,
+        reject_reason: '', verification_method: '', created_at: nowIso(), updated_at: nowIso() };
+      if (!v.ok) {
+        pay.status = 'REJECTED'; pay.reject_reason = v.reason; pay.error_code = 'INVALID_TRXID';
+        db.payments.push(pay);
+        audit(ak.key.user_id, 'payment.rejected_invalid_trxid', 'payments/' + pay.id, provider + ' ' + trxid + ' invalid format (v1)');
+        saveDb(); return ok(res, { payment: pay });
+      }
+      var dup = null;
+      db.payments.forEach(function (x) {
+        if (x.provider === provider && normTrx(x.trxid) === trxid && x.status !== 'REJECTED') { dup = x; }
+      });
+      if (dup) {
+        pay.status = 'REJECTED'; pay.reject_reason = 'duplicate_trxid'; pay.error_code = 'DUPLICATE_TRXID';
+        db.payments.push(pay);
+        audit(ak.key.user_id, 'payment.rejected_duplicate', 'payments/' + pay.id, provider + ' ' + trxid + ' already used by ' + dup.id + ' (v1)');
+        saveDb(); return ok(res, { payment: pay });
+      }
+      db.payments.push(pay);
+      /* An SMS may already have arrived before the request was created. */
+      var m2 = matchExistingSms(pay);
+      if (m2) { pay.updated_at = nowIso(); }
+      runAutomation('payment_created', pay, null);
+      audit(ak.key.user_id, 'payment.create', 'payments/' + pay.id, provider + ' ' + trxid + ' ৳' + amount + ' -> ' + pay.status + ' (v1)');
+      saveDb();
+      return ok(res, { payment: pay });
     }
     if (method === 'POST' && pathname === '/api/v1/payments/verify') {
       var vtrx = normTrx(body.trxid);

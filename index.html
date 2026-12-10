@@ -3,51 +3,70 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>NEXUS GATEWAY — One Platform. Unlimited Connections.</title>
+<title>AS ANAMUL NEXUS GATEWAY — One Platform. Unlimited Connections.</title>
 <style>
+/* AS ANAMUL NEXUS GATEWAY — dark premium RGB neon (matches the KBD Admin
+ * v4.0 RGB Neon design language). Neon gradient titles are CYAN -> PURPLE
+ * -> PINK and are used for headings only, never body text. Borders are
+ * STATIC RGB gradients (no animation) so the panel stays fast on old
+ * phones. Every class name below is the same as before the restyle — only
+ * colours/borders changed — so no panel JavaScript was touched. */
 * { box-sizing: border-box; }
 body { margin: 0; font-family: Arial, Helvetica, sans-serif; background: #05060f; color: #e8ecff; }
 a { color: #22d3ee; }
+.rgbbar { height: 3px; background: linear-gradient(90deg, #22d3ee, #6366f1, #a855f7, #ec4899, #22d3ee); }
 .topbar { display: flex; align-items: center; gap: 10px; padding: 12px 16px; background: linear-gradient(90deg, #0b1030, #1b0f3a, #0b1030); border-bottom: 2px solid #22d3ee; position: sticky; top: 0; z-index: 10; }
+.brand { font-size: 11px; font-weight: bold; letter-spacing: 3px; color: #ec4899; }
 .logo { font-size: 22px; font-weight: bold; background: linear-gradient(90deg, #22d3ee, #818cf8, #e879f9); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.neon { background: linear-gradient(90deg, #22d3ee, #818cf8, #e879f9); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .tag { font-size: 12px; color: #9aa3c7; }
 .spacer { flex: 1; }
 button, input, select, textarea { font-size: 15px; padding: 9px 12px; border-radius: 10px; border: 1px solid #2b3560; background: #12172e; color: #e8ecff; }
-button { background: linear-gradient(90deg, #0891b2, #6366f1, #a855f7); border: none; font-weight: bold; cursor: pointer; }
-button.ghost { background: #1a2142; border: 1px solid #2b3560; }
-button.danger { background: #7f1d1d; }
+button { background: linear-gradient(90deg, #0891b2, #6366f1, #ec4899); border: none; font-weight: bold; cursor: pointer; box-shadow: 0 0 12px rgba(99, 102, 241, 0.35); }
+button.ghost { background: #1a2142; border: 1px solid #2b3560; box-shadow: none; }
+button.danger { background: linear-gradient(90deg, #ef4444, #f59e0b); box-shadow: none; }
 button:disabled { opacity: 0.5; }
+input:focus, select:focus, textarea:focus { border-color: #22d3ee; outline: none; box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.25); }
 .layout { display: flex; min-height: calc(100vh - 57px); }
 .sidebar { width: 230px; background: #0a0e24; border-right: 1px solid #232a4d; padding: 12px; }
 .sidebar.collapsed { width: 56px; }
 .sidebar.collapsed .lbl { display: none; }
-.navbtn { display: block; width: 100%; text-align: left; margin: 4px 0; background: #12172e; border: 1px solid #232a4d; }
-.navbtn.active { border-color: #22d3ee; background: #16204a; }
+.navbtn { display: block; width: 100%; text-align: left; margin: 4px 0; background: #12172e; border: 1px solid #232a4d; box-shadow: none; }
+.navbtn.active { border-color: #22d3ee; background: #16204a; box-shadow: 0 0 10px rgba(34, 211, 238, 0.25); }
 .main { flex: 1; padding: 18px; max-width: 1100px; }
-.card { background: rgba(18, 23, 46, 0.9); border: 1px solid #2b3560; border-radius: 14px; padding: 16px; margin: 12px 0; box-shadow: 0 0 18px rgba(34, 211, 238, 0.12); }
+.card { background: rgba(18, 23, 46, 0.9); border: 1px solid #2b3560; border-radius: 14px; padding: 16px; margin: 12px 0; box-shadow: 0 0 18px rgba(34, 211, 238, 0.12); background: linear-gradient(#12172e, #12172e) padding-box, linear-gradient(135deg, #22d3ee, #6366f1, #a855f7, #ec4899) border-box; border: 1px solid transparent; }
+.card h3 { border-left: 3px solid #22d3ee; border-left: 3px solid transparent; border-image: linear-gradient(180deg, #22d3ee, #a855f7, #ec4899) 1; padding-left: 10px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
-.stat { background: linear-gradient(135deg, #0e1533, #1b0f3a); border: 1px solid #22d3ee; border-radius: 12px; padding: 14px; }
-.stat b { font-size: 26px; display: block; }
+.stat { background: linear-gradient(135deg, #0e1533, #1b0f3a); border: 1px solid #22d3ee; border-radius: 12px; padding: 14px; background: linear-gradient(#0e1533, #0e1533) padding-box, linear-gradient(135deg, #22d3ee, #6366f1, #ec4899) border-box; border: 1px solid transparent; }
+.stat b { font-size: 26px; display: block; background: linear-gradient(90deg, #22d3ee, #818cf8, #e879f9); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .stat span { color: #9aa3c7; font-size: 13px; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
 th, td { border-bottom: 1px solid #232a4d; padding: 8px 6px; text-align: left; word-break: break-word; }
+th { color: #22d3ee; font-weight: bold; }
 .badge { display: inline-block; padding: 3px 8px; border-radius: 20px; font-size: 12px; background: #16204a; border: 1px solid #22d3ee; }
 .badge.ok { border-color: #22c55e; color: #86efac; }
+.badge.ok::before { content: "\25CF  "; }
 .badge.warn { border-color: #f59e0b; color: #fde68a; }
+.badge.warn::before { content: "\25CF  "; }
 .badge.bad { border-color: #ef4444; color: #fca5a5; }
+.badge.bad::before { content: "\25CF  "; }
 .empty { color: #9aa3c7; padding: 18px; text-align: center; border: 1px dashed #2b3560; border-radius: 10px; }
+.empty::before { content: ""; display: block; width: 10px; height: 10px; border-radius: 50%; margin: 0 auto 8px; background: linear-gradient(90deg, #22d3ee, #a855f7, #ec4899); }
 .muted { color: #9aa3c7; font-size: 13px; }
 .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 input, select, textarea { width: 100%; margin: 4px 0; }
 .formgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
 #msg { white-space: pre-wrap; }
-@media (max-width: 700px) { .sidebar { width: 56px; } .sidebar .lbl { display: none; } }
+.foot { text-align: center; color: #9aa3c7; font-size: 12px; padding: 18px 0 8px; letter-spacing: 1px; }
+.foot b { background: linear-gradient(90deg, #22d3ee, #818cf8, #e879f9); -webkit-background-clip: text; background-clip: text; color: transparent; }
+@media (max-width: 700px) { .sidebar { width: 56px; } .sidebar .lbl { display: none; } .logo { font-size: 18px; } .brand { letter-spacing: 2px; } }
 </style>
 </head>
 <body>
+<div class="rgbbar"></div>
 <div class="topbar">
   <button class="ghost" id="collapseBtn" onclick="toggleSidebar()">&#9776;</button>
-  <div><div class="logo">NEXUS GATEWAY</div><div class="tag">ONE PLATFORM. UNLIMITED CONNECTIONS.</div></div>
+  <div><div class="brand">AS ANAMUL</div><div class="logo">NEXUS GATEWAY</div><div class="tag">ONE PLATFORM. UNLIMITED CONNECTIONS.</div></div>
   <div class="spacer"></div>
   <span id="whoBox" class="muted"></span>
   <button class="ghost" onclick="toggleLang()" id="langBtn">English</button>
@@ -59,7 +78,7 @@ input, select, textarea { width: 100%; margin: 4px 0; }
     <div id="msg" class="muted"></div>
 
     <div id="view-login" class="card">
-      <h2 id="loginTitle">Login / Register</h2>
+      <h2 id="loginTitle" class="neon">Login / Register</h2>
       <p class="muted" id="loginHint">First registered account becomes master_admin. No demo login — real accounts only.</p>
       <div class="formgrid">
         <div><label>Name</label><input id="rgName" placeholder="Enamul"></div>
@@ -76,7 +95,7 @@ input, select, textarea { width: 100%; margin: 4px 0; }
 
     <div id="view-app" style="display:none">
       <div id="page-dashboard" class="page">
-        <h2 data-i="dashboard">Dashboard</h2>
+        <h2 class="neon" data-i="dashboard">Dashboard</h2>
         <div class="grid" id="statsGrid"></div>
         <div class="card"><h3 data-i="wallet">Wallet</h3><div id="walletBox"></div>
           <div class="row"><button onclick="showPage('payments')" data-i="payments">Payments</button><button class="ghost" onclick="loadAll()" data-i="refresh">Refresh</button></div>
@@ -85,7 +104,7 @@ input, select, textarea { width: 100%; margin: 4px 0; }
       </div>
 
       <div id="page-devices" class="page" style="display:none">
-        <h2 data-i="devices">Devices</h2>
+        <h2 class="neon" data-i="devices">Devices</h2>
         <div class="card"><h3 data-i="addDevice">Add device</h3>
           <div class="formgrid"><div><input id="devName" placeholder="Device name"></div><div><input id="devPhone" placeholder="01817850826"></div><div><input id="devModel" placeholder="Model"></div></div>
           <button onclick="addDevice()">Register device</button>
@@ -96,7 +115,7 @@ input, select, textarea { width: 100%; margin: 4px 0; }
       </div>
 
       <div id="page-apps" class="page" style="display:none">
-        <h2 data-i="apps">Applications</h2>
+        <h2 class="neon" data-i="apps">Applications</h2>
         <div class="card"><h3 data-i="addApp">Add application</h3>
           <div class="formgrid"><div><input id="appName" placeholder="App name, e.g. KBD Esports"></div><div><select id="appType"><option value="android">Android</option><option value="website">Website</option><option value="node">Node.js</option><option value="php">PHP / Laravel</option><option value="flutter">Flutter</option><option value="react">React</option><option value="firebase">Firebase</option><option value="custom">Custom</option></select></div></div>
           <button onclick="addApp()">Register application</button>
@@ -107,7 +126,7 @@ input, select, textarea { width: 100%; margin: 4px 0; }
       </div>
 
       <div id="page-sms" class="page" style="display:none">
-        <h2 data-i="sms">SMS Events</h2>
+        <h2 class="neon" data-i="sms">SMS Events</h2>
         <div class="card"><h3 data-i="reportSms">Report SMS (manual entry — same parser as the device)</h3>
           <textarea id="smsText" rows="3" placeholder="You have received Tk 500.00 from 01817850826. TrxID 9AB3CD4EFG. -bKash"></textarea>
           <button onclick="reportSms()">Report SMS</button>
@@ -118,7 +137,7 @@ input, select, textarea { width: 100%; margin: 4px 0; }
       </div>
 
       <div id="page-payments" class="page" style="display:none">
-        <h2 data-i="payments">Payments</h2>
+        <h2 class="neon" data-i="payments">Payments</h2>
         <div class="card"><h3 data-i="newPay">New payment request</h3>
           <div class="formgrid">
             <div><select id="payProvider"><option value="bkash">bKash (TrxID 10 chars)</option><option value="nagad">Nagad (TrxID 8 chars)</option><option value="rocket">Rocket (TrxID 10 digits)</option></select></div>
@@ -136,7 +155,7 @@ input, select, textarea { width: 100%; margin: 4px 0; }
       </div>
 
       <div id="page-api" class="page" style="display:none">
-        <h2 data-i="api">API Center</h2>
+        <h2 class="neon" data-i="api">API Center</h2>
         <div class="card"><h3>API keys</h3><div id="keysBox"></div></div>
         <div class="card"><h3>External API test (X-API-Key)</h3>
           <div class="formgrid"><div><input id="v1Key" placeholder="nx_... API key"></div><div><input id="v1Trx" placeholder="TrxID to verify"></div></div>
@@ -146,7 +165,7 @@ input, select, textarea { width: 100%; margin: 4px 0; }
       </div>
 
       <div id="page-webhooks" class="page" style="display:none">
-        <h2 data-i="webhooks">Webhooks</h2>
+        <h2 class="neon" data-i="webhooks">Webhooks</h2>
         <div class="card"><h3 data-i="addWh">Add webhook</h3>
           <div class="formgrid"><div><input id="whUrl" placeholder="https://your-site.com/nexus-hook"></div><div><input id="whApp" placeholder="App ID (optional)"></div></div>
           <button onclick="addWebhook()">Register webhook</button><div id="whSecretBox"></div>
@@ -156,7 +175,7 @@ input, select, textarea { width: 100%; margin: 4px 0; }
       </div>
 
       <div id="page-automation" class="page" style="display:none">
-        <h2 data-i="automation">Automation</h2>
+        <h2 class="neon" data-i="automation">Automation</h2>
         <div class="card"><h3 data-i="addRule">New rule — WHEN / IF / THEN</h3>
           <div class="formgrid">
             <div><input id="ruleName" placeholder="Rule name"></div>
@@ -169,19 +188,19 @@ input, select, textarea { width: 100%; margin: 4px 0; }
       </div>
 
       <div id="page-analytics" class="page" style="display:none">
-        <h2 data-i="analytics">Analytics</h2>
+        <h2 class="neon" data-i="analytics">Analytics</h2>
         <div class="grid" id="analyticsGrid"></div>
         <p class="muted">All numbers are computed from real stored data only. No invented numbers.</p>
       </div>
 
       <div id="page-notifications" class="page" style="display:none">
-        <h2 data-i="notifications">Notifications</h2>
+        <h2 class="neon" data-i="notifications">Notifications</h2>
         <div class="row"><button class="ghost" onclick="readAllNotif()">Mark all read</button></div>
         <div class="card"><div id="notifBox"></div></div>
       </div>
 
       <div id="page-support" class="page" style="display:none">
-        <h2 data-i="support">Support</h2>
+        <h2 class="neon" data-i="support">Support</h2>
         <div class="card"><h3>New ticket</h3>
           <div class="formgrid"><div><input id="tkSubject" placeholder="Subject"></div><div><input id="tkMsg" placeholder="Message"></div></div>
           <button onclick="addTicket()">Create ticket</button>
@@ -190,7 +209,7 @@ input, select, textarea { width: 100%; margin: 4px 0; }
       </div>
 
       <div id="page-security" class="page" style="display:none">
-        <h2 data-i="security">Security</h2>
+        <h2 class="neon" data-i="security">Security</h2>
         <div class="card"><h3>Two-factor authentication</h3><p><span class="badge warn">NOT YET IMPLEMENTED</span></p><p class="muted">2FA is not built yet. The button below is disabled on purpose — it does not fake enabling 2FA.</p><button disabled>Enable 2FA (not yet implemented)</button></div>
         <div class="card"><h3>Change password</h3>
           <div class="formgrid"><div><input id="cpOld" type="password" placeholder="Current password"></div><div><input id="cpNew" type="password" placeholder="New password"></div></div>
@@ -200,7 +219,7 @@ input, select, textarea { width: 100%; margin: 4px 0; }
       </div>
 
       <div id="page-settings" class="page" style="display:none">
-        <h2 data-i="settings">Settings</h2>
+        <h2 class="neon" data-i="settings">Settings</h2>
         <div class="card"><h3>System settings (master_admin only)</h3><div id="settingsBox"></div></div>
         <div class="card"><h3>Language / Theme</h3>
           <div class="row"><button onclick="toggleLang()">বাংলা / English</button><button class="ghost" onclick="toggleTheme()">Dark / Light</button></div>
@@ -209,7 +228,7 @@ input, select, textarea { width: 100%; margin: 4px 0; }
       </div>
 
       <div id="page-admin" class="page" style="display:none">
-        <h2 data-i="admin">Admin</h2>
+        <h2 class="neon" data-i="admin">Admin</h2>
         <div class="card"><h3>Create user (master/super admin)</h3>
           <div class="formgrid"><div><input id="nuName" placeholder="Name"></div><div><input id="nuEmail" placeholder="Email"></div><div><input id="nuPass" type="password" placeholder="Password"></div><div><select id="nuRole"><option value="normal_user">normal_user</option><option value="master_user">master_user</option><option value="developer">developer</option><option value="admin">admin</option><option value="super_admin">super_admin</option><option value="master_admin">master_admin</option></select></div></div>
           <button onclick="createUser()">Create user</button>
@@ -220,16 +239,17 @@ input, select, textarea { width: 100%; margin: 4px 0; }
       </div>
 
       <div id="page-developer" class="page" style="display:none">
-        <h2>Developer Portal</h2>
+        <h2 class="neon">Developer Portal</h2>
         <div class="card"><h3>API documentation</h3>
           <p>Base URL: <b id="baseUrl"></b></p>
           <p>Auth: session token <code>Authorization: Bearer &lt;token&gt;</code> for panels; <code>X-API-Key: nx_...</code> for external API; <code>X-Device-Token</code> for SMS reports.</p>
-          <p>Endpoints: <code>POST /api/auth/register</code>, <code>POST /api/auth/login</code>, <code>POST /api/payments</code>, <code>POST /api/sms/report</code>, <code>GET /api/v1/payments/:trxid</code>, <code>POST /api/v1/payments/verify</code>. Full list in API.md.</p>
+          <p>Endpoints: <code>POST /api/auth/register</code>, <code>POST /api/auth/login</code>, <code>POST /api/payments</code>, <code>POST /api/sms/report</code>, <code>GET /api/v1/payments/:trxid</code>, <code>POST /api/v1/payments</code>, <code>POST /api/v1/payments/verify</code>. Full list in API.md.</p>
           <p>Sandbox: there is no fake sandbox that pretends to verify payments. Test with the real local backend and real SMS text — a payment only credits when TrxID + amount + sender match a reported SMS.</p>
         </div>
         <div class="card"><h3>API logs</h3><div id="devLogBox"></div></div>
       </div>
     </div>
+    <div class="foot"><b>AS ANAMUL</b> &bull; NEXUS GATEWAY &mdash; ONE PLATFORM. UNLIMITED CONNECTIONS.</div>
   </div>
 </div>
 <script>
