@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NEXUS GATEWAY — One Platform. Unlimited Connections.</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; font-family: Arial, Helvetica, sans-serif; background: #05060f; color: #e8ecff; }
+a { color: #22d3ee; }
+.topbar { display: flex; align-items: center; gap: 10px; padding: 12px 16px; background: linear-gradient(90deg, #0b1030, #1b0f3a, #0b1030); border-bottom: 2px solid #22d3ee; position: sticky; top: 0; z-index: 10; }
+.logo { font-size: 22px; font-weight: bold; background: linear-gradient(90deg, #22d3ee, #818cf8, #e879f9); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.tag { font-size: 12px; color: #9aa3c7; }
+.spacer { flex: 1; }
+button, input, select, textarea { font-size: 15px; padding: 9px 12px; border-radius: 10px; border: 1px solid #2b3560; background: #12172e; color: #e8ecff; }
+button { background: linear-gradient(90deg, #0891b2, #6366f1, #a855f7); border: none; font-weight: bold; cursor: pointer; }
+button.ghost { background: #1a2142; border: 1px solid #2b3560; }
+button.danger { background: #7f1d1d; }
+button:disabled { opacity: 0.5; }
+.layout { display: flex; min-height: calc(100vh - 57px); }
+.sidebar { width: 230px; background: #0a0e24; border-right: 1px solid #232a4d; padding: 12px; }
+.sidebar.collapsed { width: 56px; }
+.sidebar.collapsed .lbl { display: none; }
+.navbtn { display: block; width: 100%; text-align: left; margin: 4px 0; background: #12172e; border: 1px solid #232a4d; }
+.navbtn.active { border-color: #22d3ee; background: #16204a; }
+.main { flex: 1; padding: 18px; max-width: 1100px; }
+.card { background: rgba(18, 23, 46, 0.9); border: 1px solid #2b3560; border-radius: 14px; padding: 16px; margin: 12px 0; box-shadow: 0 0 18px rgba(34, 211, 238, 0.12); }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.stat { background: linear-gradient(135deg, #0e1533, #1b0f3a); border: 1px solid #22d3ee; border-radius: 12px; padding: 14px; }
+.stat b { font-size: 26px; display: block; }
+.stat span { color: #9aa3c7; font-size: 13px; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { border-bottom: 1px solid #232a4d; padding: 8px 6px; text-align: left; word-break: break-word; }
+.badge { display: inline-block; padding: 3px 8px; border-radius: 20px; font-size: 12px; background: #16204a; border: 1px solid #22d3ee; }
+.badge.ok { border-color: #22c55e; color: #86efac; }
+.badge.warn { border-color: #f59e0b; color: #fde68a; }
+.badge.bad { border-color: #ef4444; color: #fca5a5; }
+.empty { color: #9aa3c7; padding: 18px; text-align: center; border: 1px dashed #2b3560; border-radius: 10px; }
+.muted { color: #9aa3c7; font-size: 13px; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+input, select, textarea { width: 100%; margin: 4px 0; }
+.formgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+#msg { white-space: pre-wrap; }
+@media (max-width: 700px) { .sidebar { width: 56px; } .sidebar .lbl { display: none; } }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <button class="ghost" id="collapseBtn" onclick="toggleSidebar()">&#9776;</button>
+  <div><div class="logo">NEXUS GATEWAY</div><div class="tag">ONE PLATFORM. UNLIMITED CONNECTIONS.</div></div>
+  <div class="spacer"></div>
+  <span id="whoBox" class="muted"></span>
+  <button class="ghost" onclick="toggleLang()" id="langBtn">English</button>
+  <button class="ghost" id="logoutBtn" onclick="logout()" style="display:none">Logout</button>
+</div>
+<div class="layout">
+  <div class="sidebar" id="sidebar"></div>
+  <div class="main">
+    <div id="msg" class="muted"></div>
+
+    <div id="view-login" class="card">
+      <h2 id="loginTitle">Login / Register</h2>
+      <p class="muted" id="loginHint">First registered account becomes master_admin. No demo login — real accounts only.</p>
+      <div class="formgrid">
+        <div><label>Name</label><input id="rgName" placeholder="Enamul"></div>
+        <div><label>Email</label><input id="rgEmail" placeholder="you@example.com"></div>
+        <div><label>Phone</label><input id="rgPhone" placeholder="01817850826"></div>
+        <div><label>Password (min 6)</label><input id="rgPass" type="password"></div>
+      </div>
+      <div class="row">
+        <button onclick="doRegister()">Register</button>
+        <button onclick="doLogin()">Login</button>
+      </div>
+      <p class="muted" id="loginNote"></p>
+    </div>
+
+    <div id="view-app" style="display:none">
+      <div id="page-dashboard" class="page">
+        <h2 data-i="dashboard">Dashboard</h2>
+        <div class="grid" id="statsGrid"></div>
+        <div class="card"><h3 data-i="wallet">Wallet</h3><div id="walletBox"></div>
+          <div class="row"><button onclick="showPage('payments')" data-i="payments">Payments</button><button class="ghost" onclick="loadAll()" data-i="refresh">Refresh</button></div>
+        </div>
+        <div class="card"><h3 data-i="recent">Recent payments</h3><div id="recentBox"></div></div>
+      </div>
+
+      <div id="page-devices" class="page" style="display:none">
+        <h2 data-i="devices">Devices</h2>
+        <div class="card"><h3 data-i="addDevice">Add device</h3>
+          <div class="formgrid"><div><input id="devName" placeholder="Device name"></div><div><input id="devPhone" placeholder="01817850826"></div><div><input id="devModel" placeholder="Model"></div></div>
+          <button onclick="addDevice()">Register device</button>
+          <p class="muted" data-i="devHint">Each device gets its own secret. Pair it to get a device token. Only that device can report SMS with its token.</p>
+          <div id="devSecretBox"></div>
+        </div>
+        <div class="card"><h3 data-i="myDevices">My devices</h3><div id="devicesBox"></div></div>
+      </div>
+
+      <div id="page-apps" class="page" style="display:none">
+        <h2 data-i="apps">Applications</h2>
+        <div class="card"><h3 data-i="addApp">Add application</h3>
+          <div class="formgrid"><div><input id="appName" placeholder="App name, e.g. KBD Esports"></div><div><select id="appType"><option value="android">Android</option><option value="website">Website</option><option value="node">Node.js</option><option value="php">PHP / Laravel</option><option value="flutter">Flutter</option><option value="react">React</option><option value="firebase">Firebase</option><option value="custom">Custom</option></select></div></div>
+          <button onclick="addApp()">Register application</button>
+          <p class="muted" data-i="appHint">Every application gets its OWN separate API key. One app's key never works for another app.</p>
+          <div id="appKeyBox"></div>
+        </div>
+        <div class="card"><h3 data-i="myApps">My applications</h3><div id="appsBox"></div></div>
+      </div>
+
+      <div id="page-sms" class="page" style="display:none">
+        <h2 data-i="sms">SMS Events</h2>
+        <div class="card"><h3 data-i="reportSms">Report SMS (manual entry — same parser as the device)</h3>
+          <textarea id="smsText" rows="3" placeholder="You have received Tk 500.00 from 01817850826. TrxID 9AB3CD4EFG. -bKash"></textarea>
+          <button onclick="reportSms()">Report SMS</button>
+          <p class="muted">Only payment SMS are processed. No OTPs or private messages are collected.</p>
+          <div id="smsResult"></div>
+        </div>
+        <div class="card"><h3 data-i="smsList">SMS events</h3><div id="smsBox"></div></div>
+      </div>
+
+      <div id="page-payments" class="page" style="display:none">
+        <h2 data-i="payments">Payments</h2>
+        <div class="card"><h3 data-i="newPay">New payment request</h3>
+          <div class="formgrid">
+            <div><select id="payProvider"><option value="bkash">bKash (TrxID 10 chars)</option><option value="nagad">Nagad (TrxID 8 chars)</option><option value="rocket">Rocket (TrxID 10 digits)</option></select></div>
+            <div><input id="payTrx" placeholder="TrxID"></div>
+            <div><input id="payAmount" type="number" placeholder="Amount ৳"></div>
+            <div><input id="paySender" placeholder="Sender number"></div>
+            <div><input id="payReceiver" placeholder="Receiver number"></div>
+          </div>
+          <button onclick="createPayment()">Create payment</button>
+          <p class="muted">SMS is evidence, not proof of settlement. PROVIDER_VERIFIED needs a real provider API — none exists for personal numbers.</p>
+        </div>
+        <div class="card"><h3 data-i="payList">Payments</h3><div id="payBox"></div></div>
+        <div class="card"><h3 data-i="diag">Diagnostics</h3><div id="diagBox"><p class="muted">Open a payment to see its diagnostics (Bangla + English).</p></div></div>
+        <div class="card"><h3 data-i="ledger">Wallet ledger</h3><div id="ledgerBox"></div></div>
+      </div>
+
+      <div id="page-api" class="page" style="display:none">
+        <h2 data-i="api">API Center</h2>
+        <div class="card"><h3>API keys</h3><div id="keysBox"></div></div>
+        <div class="card"><h3>External API test (X-API-Key)</h3>
+          <div class="formgrid"><div><input id="v1Key" placeholder="nx_... API key"></div><div><input id="v1Trx" placeholder="TrxID to verify"></div></div>
+          <button onclick="verifyExternal()">Verify via API key</button><div id="v1Box"></div>
+          <p class="muted">Docs: see API.md in the project folder. Wrong key returns 401 — never a fake success.</p>
+        </div>
+      </div>
+
+      <div id="page-webhooks" class="page" style="display:none">
+        <h2 data-i="webhooks">Webhooks</h2>
+        <div class="card"><h3 data-i="addWh">Add webhook</h3>
+          <div class="formgrid"><div><input id="whUrl" placeholder="https://your-site.com/nexus-hook"></div><div><input id="whApp" placeholder="App ID (optional)"></div></div>
+          <button onclick="addWebhook()">Register webhook</button><div id="whSecretBox"></div>
+          <p class="muted">Deliveries are signed: HMAC-SHA256(SHA256(secret), body), header X-Nexus-Signature.</p>
+        </div>
+        <div class="card"><h3>Webhooks + deliveries</h3><div id="whBox"></div></div>
+      </div>
+
+      <div id="page-automation" class="page" style="display:none">
+        <h2 data-i="automation">Automation</h2>
+        <div class="card"><h3 data-i="addRule">New rule — WHEN / IF / THEN</h3>
+          <div class="formgrid">
+            <div><input id="ruleName" placeholder="Rule name"></div>
+            <div><select id="ruleWhen"><option value="payment_matched">payment_matched</option><option value="payment_failed">payment_failed</option><option value="payment_created">payment_created</option><option value="sms_received">sms_received</option></select></div>
+            <div><select id="ruleThen"><option value="notify">THEN notify me</option><option value="webhook">THEN send webhook</option><option value="auto_approve">THEN auto-approve + credit</option><option value="flag_review">THEN flag for review</option></select></div>
+          </div>
+          <button onclick="addRule()">Create rule</button>
+        </div>
+        <div class="card"><h3>Rules + runs</h3><div id="ruleBox"></div><div id="runBox"></div></div>
+      </div>
+
+      <div id="page-analytics" class="page" style="display:none">
+        <h2 data-i="analytics">Analytics</h2>
+        <div class="grid" id="analyticsGrid"></div>
+        <p class="muted">All numbers are computed from real stored data only. No invented numbers.</p>
+      </div>
+
+      <div id="page-notifications" class="page" style="display:none">
+        <h2 data-i="notifications">Notifications</h2>
+        <div class="row"><button class="ghost" onclick="readAllNotif()">Mark all read</button></div>
+        <div class="card"><div id="notifBox"></div></div>
+      </div>
+
+      <div id="page-support" class="page" style="display:none">
+        <h2 data-i="support">Support</h2>
+        <div class="card"><h3>New ticket</h3>
+          <div class="formgrid"><div><input id="tkSubject" placeholder="Subject"></div><div><input id="tkMsg" placeholder="Message"></div></div>
+          <button onclick="addTicket()">Create ticket</button>
+        </div>
+        <div class="card"><div id="ticketBox"></div></div>
+      </div>
+
+      <div id="page-security" class="page" style="display:none">
+        <h2 data-i="security">Security</h2>
+        <div class="card"><h3>Two-factor authentication</h3><p><span class="badge warn">NOT YET IMPLEMENTED</span></p><p class="muted">2FA is not built yet. The button below is disabled on purpose — it does not fake enabling 2FA.</p><button disabled>Enable 2FA (not yet implemented)</button></div>
+        <div class="card"><h3>Change password</h3>
+          <div class="formgrid"><div><input id="cpOld" type="password" placeholder="Current password"></div><div><input id="cpNew" type="password" placeholder="New password"></div></div>
+          <button onclick="changePass()">Change password</button>
+        </div>
+        <div class="card"><h3>Login sessions</h3><div id="sessBox"></div></div>
+      </div>
+
+      <div id="page-settings" class="page" style="display:none">
+        <h2 data-i="settings">Settings</h2>
+        <div class="card"><h3>System settings (master_admin only)</h3><div id="settingsBox"></div></div>
+        <div class="card"><h3>Language / Theme</h3>
+          <div class="row"><button onclick="toggleLang()">বাংলা / English</button><button class="ghost" onclick="toggleTheme()">Dark / Light</button></div>
+          <p class="muted">Theme preference is saved on this device.</p>
+        </div>
+      </div>
+
+      <div id="page-admin" class="page" style="display:none">
+        <h2 data-i="admin">Admin</h2>
+        <div class="card"><h3>Create user (master/super admin)</h3>
+          <div class="formgrid"><div><input id="nuName" placeholder="Name"></div><div><input id="nuEmail" placeholder="Email"></div><div><input id="nuPass" type="password" placeholder="Password"></div><div><select id="nuRole"><option value="normal_user">normal_user</option><option value="master_user">master_user</option><option value="developer">developer</option><option value="admin">admin</option><option value="super_admin">super_admin</option><option value="master_admin">master_admin</option></select></div></div>
+          <button onclick="createUser()">Create user</button>
+        </div>
+        <div class="card"><h3>All users</h3><div id="usersBox"></div></div>
+        <div class="card"><h3>Audit logs (append-only)</h3><div class="row"><button onclick="loadAudit()">Load audit logs</button></div><div id="auditBox"></div></div>
+        <div class="card"><h3>Expire old pending payments</h3><button onclick="sweep()">Run expiry sweep</button><div id="sweepBox"></div></div>
+      </div>
+
+      <div id="page-developer" class="page" style="display:none">
+        <h2>Developer Portal</h2>
+        <div class="card"><h3>API documentation</h3>
+          <p>Base URL: <b id="baseUrl"></b></p>
+          <p>Auth: session token <code>Authorization: Bearer &lt;token&gt;</code> for panels; <code>X-API-Key: nx_...</code> for external API; <code>X-Device-Token</code> for SMS reports.</p>
+          <p>Endpoints: <code>POST /api/auth/register</code>, <code>POST /api/auth/login</code>, <code>POST /api/payments</code>, <code>POST /api/sms/report</code>, <code>GET /api/v1/payments/:trxid</code>, <code>POST /api/v1/payments/verify</code>. Full list in API.md.</p>
+          <p>Sandbox: there is no fake sandbox that pretends to verify payments. Test with the real local backend and real SMS text — a payment only credits when TrxID + amount + sender match a reported SMS.</p>
+        </div>
+        <div class="card"><h3>API logs</h3><div id="devLogBox"></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+var API = location.origin;
+var token = localStorage.getItem('nexus_token') || '';
+var me = null;
+var lang = localStorage.getItem('nexus_lang') || 'bn';
+var I = {
+  dashboard: { bn: 'ড্যাশবোর্ড', en: 'Dashboard' },
+  wallet: { bn: 'ওয়ালেট', en: 'Wallet' },
+  payments: { bn: 'পেমেন্ট', en: 'Payments' },
+  devices: { bn: 'ডিভাইস', en: 'Devices' },
+  apps: { bn: 'অ্যাপ্লিকেশন', en: 'Applications' },
+  sms: { bn: 'SMS ইভেন্ট', en: 'SMS Events' },
+  api: { bn: 'API সেন্টার', en: 'API Center' },
+  webhooks: { bn: 'ওয়েবহুক', en: 'Webhooks' },
+  automation: { bn: 'অটোমেশন', en: 'Automation' },
+  analytics: { bn: 'অ্যানালিটিক্স', en: 'Analytics' },
+  notifications: { bn: 'নোটিফিকেশন', en: 'Notifications' },
+  support: { bn: 'সাপোর্ট', en: 'Support' },
+  security: { bn: 'সিকিউরিটি', en: 'Security' },
+  settings: { bn: 'সেটিংস', en: 'Settings' },
+  admin: { bn: 'অ্যাডমিন', en: 'Admin' },
+  refresh: { bn: 'রিফ্রেশ', en: 'Refresh' },
+  recent: { bn: 'সাম্প্রতিক পেমেন্ট', en: 'Recent payments' },
+  addDevice: { bn: 'ডিভাইস যোগ করুন', en: 'Add device' },
+  myDevices: { bn: 'আমার ডিভাইস', en: 'My devices' },
+  devHint: { bn: 'প্রতিটি ডিভাইসের আলাদা সিক্রেট থাকে। পেয়ার করে ডিভাইস টোকেন নিন। শুধু সেই ডিভাইসই তার টোকেন দিয়ে SMS পাঠাতে পারবে।', en: 'Each device gets its own secret. Pair it to get a device token. Only that device can report SMS with its token.' },
+  addApp: { bn: 'অ্যাপ্লিকেশন যোগ করুন', en: 'Add application' },
+  myApps: { bn: 'আমার অ্যাপ্লিকেশন', en: 'My applications' },
+  appHint: { bn: 'প্রতিটি অ্যাপ্লিকেশনের আলাদা API key থাকে। এক অ্যাপের key অন্য অ্যাপে কাজ করে না।', en: 'Every application gets its OWN separate API key. One app key never works for another app.' },
+  reportSms: { bn: 'SMS রিপোর্ট করুন', en: 'Report SMS' },
+  smsList: { bn: 'SMS ইভেন্ট', en: 'SMS events' },
+  newPay: { bn: 'নতুন পেমেন্ট রিকোয়েস্ট', en: 'New payment request' },
+  payList: { bn: 'পেমেন্ট', en: 'Payments' },
+  diag: { bn: 'ডায়াগনস্টিক', en: 'Diagnostics' },
+  ledger: { bn: 'ওয়ালেট লেজার', en: 'Wallet ledger' },
+  addWh: { bn: 'ওয়েবহুক যোগ করুন', en: 'Add webhook' },
+  addRule: { bn: 'নতুন নিয়ম — WHEN / IF / THEN', en: 'New rule — WHEN / IF / THEN' }
+};
+function t(k) { var o = I[k]; if (!o) { return k; } return o[lang] || o.en; }
+function applyLang() {
+  var els = document.querySelectorAll('[data-i]');
+  for (var i = 0; i < els.length; i++) { els[i].textContent = t(els[i].getAttribute('data-i')); }
+  document.getElementById('langBtn').textContent = (lang === 'bn') ? 'English' : 'বাংলা';
+}
+function toggleLang() { lang = (lang === 'bn') ? 'en' : 'bn'; localStorage.setItem('nexus_lang', lang); applyLang(); buildSidebar(); }
+function toggleTheme() {
+  var dark = document.body.style.background !== '#f2f4fa';
+  if (dark) { document.body.style.background = '#f2f4fa'; document.body.style.color = '#111827'; }
+  else { document.body.style.background = '#05060f'; document.body.style.color = '#e8ecff'; }
+}
+function toggleSidebar() { document.getElementById('sidebar').classList.toggle('collapsed'); }
+function esc(s) { return String(s === undefined || s === null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+function showMsg(s) { document.getElementById('msg').textContent = s; }
+function api(path, method, body, extraHeaders) {
+  var h = { 'Content-Type': 'application/json' };
+  if (token) { h['Authorization'] = 'Bearer ' + token; }
+  if (extraHeaders) { for (var k in extraHeaders) { h[k] = extraHeaders[k]; } }
+  return fetch(API + path, { method: method || 'GET', headers: h, body: body ? JSON.stringify(body) : undefined })
+    .then(function (r) { return r.json().then(function (j) { j._http = r.status; return j; }); });
+}
+function emptyBox(el, text) { document.getElementById(el).innerHTML = '<div class="empty">' + esc(text) + '</div>'; }
+var PAGES = [
+  ['dashboard', 'dashboard'], ['devices', 'devices'], ['apps', 'apps'], ['sms', 'sms'],
+  ['payments', 'payments'], ['api', 'api'], ['webhooks', 'webhooks'], ['automation', 'automation'],
+  ['analytics', 'analytics'], ['notifications', 'notifications'], ['support', 'support'],
+  ['security', 'security'], ['settings', 'settings'], ['admin', 'admin'], ['developer', 'developer']
+];
+function buildSidebar() {
+  var sb = document.getElementById('sidebar');
+  var html = '';
+  var role = me ? me.role : '';
+  PAGES.forEach(function (p) {
+    if (p[0] === 'admin' && !(role === 'master_admin' || role === 'super_admin' || role === 'admin')) { return; }
+    if (p[0] === 'developer' && !(role === 'developer' || role === 'master_admin' || role === 'master_user')) { return; }
+    html += '<button class="navbtn" data-page="' + p[0] + '" onclick="showPage(\'' + p[0] + '\')"><span class="lbl">' + esc(t(p[1])) + '</span></button>';
+  });
+  sb.innerHTML = html;
+}
+function showPage(name) {
+  var pages = document.querySelectorAll('.page');
+  for (var i = 0; i < pages.length; i++) { pages[i].style.display = 'none'; }
+  var el = document.getElementById('page-' + name);
+  if (el) { el.style.display = 'block'; }
+  var btns = document.querySelectorAll('.navbtn');
+  for (var j = 0; j < btns.length; j++) { btns[j].classList.toggle('active', btns[j].getAttribute('data-page') === name); }
+  if (name === 'devices') { loadDevices(); }
+  if (name === 'apps') { loadApps(); }
+  if (name === 'sms') { loadSms(); }
+  if (name === 'payments') { loadPayments(); }
+  if (name === 'api') { loadKeys(); }
+  if (name === 'webhooks') { loadWebhooks(); }
+  if (name === 'automation') { loadRules(); }
+  if (name === 'analytics') { loadAnalytics(); }
+  if (name === 'notifications') { loadNotif(); }
+  if (name === 'support') { loadTickets(); }
+  if (name === 'security') { loadSessions(); }
+  if (name === 'settings') { loadSettings(); }
+  if (name === 'admin') { loadUsers(); }
+  if (name === 'developer') { document.getElementById('baseUrl').textContent = API; loadDevLogs(); }
+  if (name === 'dashboard') { loadAll(); }
+}
+function setLoggedIn(u) {
+  me = u;
+  document.getElementById('view-login').style.display = 'none';
+  document.getElementById('view-app').style.display = 'block';
+  document.getElementById('logoutBtn').style.display = '';
+  document.getElementById('whoBox').textContent = u.name + ' (' + u.role + ')';
+  buildSidebar();
+  showPage('dashboard');
+}
+function doRegister() {
+  var b = { name: document.getElementById('rgName').value, email: document.getElementById('rgEmail').value, phone: document.getElementById('rgPhone').value, password: document.getElementById('rgPass').value };
+  api('/api/auth/register', 'POST', b).then(function (j) {
+    if (!j.ok) { showMsg('Register failed: ' + j.error); return; }
+    showMsg('Registered as ' + j.user.role + '. Now press Login with the same email and password.');
+  });
+}
+function doLogin() {
+  var b = { email: document.getElementById('rgEmail').value, password: document.getElementById('rgPass').value };
+  api('/api/auth/login', 'POST', b).then(function (j) {
+    if (!j.ok) { showMsg('Login failed: ' + j.error); return; }
+    token = j.token; localStorage.setItem('nexus_token', token);
+    showMsg('Login OK.');
+    setLoggedIn(j.user);
+    loadAll();
+  });
+}
+function logout() {
+  api('/api/auth/logout', 'POST', {}).then(function () {
+    token = ''; localStorage.removeItem('nexus_token'); me = null;
+    document.getElementById('view-login').style.display = 'block';
+    document.getElementById('view-app').style.display = 'none';
+    document.getElementById('logoutBtn').style.display = 'none';
+    document.getElementById('whoBox').textContent = '';
+    showMsg('Logged out.');
+  });
+}
+function badge(s) {
+  var c = 'badge';
+  if (s === 'SMS_MATCHED') { c += ' ok'; }
+  if (s === 'REJECTED' || s === 'FAILED') { c += ' bad'; }
+  if (s === 'PENDING_REVIEW' || s === 'EXPIRED') { c += ' warn'; }
+  return '<span class="' + c + '">' + esc(s) + '</span>';
+}
+function loadAll() {
+  if (!me) { return; }
+  api('/api/analytics').then(function (j) {
+    if (!j.ok) { return; }
+    var a = j.analytics;
+    var html = '';
+    var items = [['Users', a.total_users], ['Devices', a.total_devices], ['Apps', a.total_apps], ['SMS', a.sms_received], ['Payments', a.payments_total], ['Verified', a.payments_verified], ['Pending', a.payments_pending], ['Failed', a.payments_failed], ['Wallet ৳', a.wallet_balance]];
+    items.forEach(function (it) { html += '<div class="stat"><b>' + esc(it[1]) + '</b><span>' + esc(it[0]) + '</span></div>'; });
+    document.getElementById('statsGrid').innerHTML = html;
+  });
+  api('/api/wallet').then(function (j) {
+    if (j.ok) { document.getElementById('walletBox').innerHTML = 'Balance: <b>৳' + esc(j.wallet.balance) + '</b> (' + esc(j.wallet.currency) + ')'; }
+  });
+  api('/api/payments').then(function (j) {
+    var box = document.getElementById('recentBox');
+    if (!j.ok || !j.payments || j.payments.length === 0) { emptyBox('recentBox', 'No payments yet. Create a payment request first.'); return; }
+    var html = '<table><tr><th>TrxID</th><th>Provider</th><th>Amount</th><th>Status</th></tr>';
+    j.payments.slice(0, 5).forEach(function (p) { html += '<tr><td>' + esc(p.trxid) + '</td><td>' + esc(p.provider) + '</td><td>৳' + esc(p.amount) + '</td><td>' + badge(p.status) + '</td></tr>'; });
+    box.innerHTML = html + '</table>';
+  });
+}
+function loadDevices() {
+  api('/api/devices').then(function (j) {
+    if (!j.ok || !j.devices || j.devices.length === 0) { emptyBox('devicesBox', 'No devices yet. Register your first gateway phone above.'); return; }
+    var html = '<table><tr><th>Name</th><th>Phone</th><th>Status</th><th>Last seen</th><th>Actions</th></tr>';
+    j.devices.forEach(function (d) {
+      html += '<tr><td>' + esc(d.name) + '</td><td>' + esc(d.phone) + '</td><td>' + esc(d.status) + '</td><td>' + esc(d.last_seen || '-') + '</td><td><button class="ghost" onclick="pairDevice(\'' + d.id + '\')">Pair</button> <button class="danger" onclick="revokeDevice(\'' + d.id + '\')">Revoke</button></td></tr>';
+    });
+    document.getElementById('devicesBox').innerHTML = html + '</table>';
+  });
+}
+function addDevice() {
+  var b = { name: document.getElementById('devName').value, phone: document.getElementById('devPhone').value, model: document.getElementById('devModel').value };
+  api('/api/devices', 'POST', b).then(function (j) {
+    if (!j.ok) { showMsg('Device failed: ' + j.error); return; }
+    document.getElementById('devSecretBox').innerHTML = '<p><b>Device secret (shown once — save it now):</b><br><code>' + esc(j.device_secret) + '</code></p><p class="muted">Device ID: ' + esc(j.device.id) + ' — press Pair and enter this secret.</p>';
+    loadDevices();
+  });
+}
+function pairDevice(id) {
+  var s = prompt('Enter the device secret (shown once at registration):');
+  if (!s) { return; }
+  api('/api/devices/' + id + '/pair', 'POST', { device_secret: s }).then(function (j) {
+    if (!j.ok) { showMsg('Pair failed: ' + j.error); return; }
+    showMsg('Paired. Device token (shown once — store it on the phone): ' + j.device_token);
+    loadDevices();
+  });
+}
+function revokeDevice(id) {
+  if (!confirm('Revoke this device? Its token stops working immediately.')) { return; }
+  api('/api/devices/' + id + '/revoke', 'POST', {}).then(function (j) { showMsg(j.ok ? 'Device revoked.' : 'Failed: ' + j.error); loadDevices(); });
+}
+function loadApps() {
+  api('/api/apps').then(function (j) {
+    if (!j.ok || !j.apps || j.apps.length === 0) { emptyBox('appsBox', 'No applications yet. Register your first app above.'); return; }
+    var html = '<table><tr><th>Name</th><th>Type</th><th>Status</th><th>ID</th><th>Actions</th></tr>';
+    j.apps.forEach(function (a) { html += '<tr><td>' + esc(a.name) + '</td><td>' + esc(a.type) + '</td><td>' + esc(a.status) + '</td><td>' + esc(a.id) + '</td><td><button class="danger" onclick="revokeApp(\'' + a.id + '\')">Revoke</button></td></tr>'; });
+    document.getElementById('appsBox').innerHTML = html + '</table>';
+  });
+}
+function addApp() {
+  var b = { name: document.getElementById('appName').value, type: document.getElementById('appType').value };
+  api('/api/apps', 'POST', b).then(function (j) {
+    if (!j.ok) { showMsg('App failed: ' + j.error); return; }
+    document.getElementById('appKeyBox').innerHTML = '<p><b>API key (shown once — save it now):</b><br><code>' + esc(j.api_key) + '</code></p><p class="muted">App ID: ' + esc(j.app.id) + '</p>';
+    loadApps();
+  });
+}
+function revokeApp(id) {
+  if (!confirm('Revoke this app? Its API keys stop working.')) { return; }
+  fetch(API + '/api/apps/' + id, { method: 'DELETE', headers: { 'Authorization': 'Bearer ' + token } }).then(function (r) { return r.json(); }).then(function (j) { showMsg(j.ok ? 'App revoked.' : 'Failed: ' + j.error); loadApps(); });
+}
+function reportSms() {
+  var txt = document.getElementById('smsText').value;
+  api('/api/sms/report', 'POST', { sms_text: txt }).then(function (j) {
+    document.getElementById('smsResult').innerHTML = '<pre>' + esc(JSON.stringify(j, null, 2)) + '</pre>';
+    loadSms();
+  });
+}
+function loadSms() {
+  api('/api/sms/events').then(function (j) {
+    if (!j.ok || !j.sms_events || j.sms_events.length === 0) { emptyBox('smsBox', 'No SMS events yet.'); return; }
+    var html = '<table><tr><th>Provider</th><th>TrxID</th><th>Amount</th><th>Sender</th><th>Status</th><th>When</th></tr>';
+    j.sms_events.slice(0, 50).forEach(function (e) {
+      var p = e.parsed || {};
+      html += '<tr><td>' + esc(p.provider || '-') + '</td><td>' + esc(p.trxid || '-') + '</td><td>' + esc(p.amount) + '</td><td>' + esc(p.sender_number || '-') + '</td><td>' + esc(e.status) + '</td><td>' + esc(e.created_at) + '</td></tr>';
+    });
+    document.getElementById('smsBox').innerHTML = html + '</table>';
+  });
+}
+function createPayment() {
+  var b = { provider: document.getElementById('payProvider').value, trxid: document.getElementById('payTrx').value, amount: parseFloat(document.getElementById('payAmount').value), sender_number: document.getElementById('paySender').value, receiver_account: document.getElementById('payReceiver').value };
+  api('/api/payments', 'POST', b).then(function (j) {
+    if (!j.ok) { showMsg('Payment failed: ' + j.error); return; }
+    showMsg('Payment status: ' + j.payment.status + (j.payment.reject_reason ? ' (' + j.payment.reject_reason + ')' : ''));
+    loadPayments(); loadAll();
+  });
+}
+function loadPayments() {
+  api('/api/payments').then(function (j) {
+    if (!j.ok || !j.payments || j.payments.length === 0) { emptyBox('payBox', 'No payments yet.'); return; }
+    var html = '<table><tr><th>TrxID</th><th>Provider</th><th>Amount</th><th>Status</th><th>Credited</th><th>Actions</th></tr>';
+    j.payments.forEach(function (p) {
+      html += '<tr><td>' + esc(p.trxid) + '</td><td>' + esc(p.provider) + '</td><td>৳' + esc(p.amount) + '</td><td>' + badge(p.status) + '</td><td>' + (p.credited ? 'Yes' : 'No') + '</td><td><button class="ghost" onclick="showDiag(\'' + p.id + '\')">Diagnostics</button> <button class="ghost" onclick="approvePay(\'' + p.id + '\')">Approve</button> <button class="danger" onclick="rejectPay(\'' + p.id + '\')">Reject</button></td></tr>';
+    });
+    document.getElementById('payBox').innerHTML = html + '</table>';
+  });
+  api('/api/wallet/ledger').then(function (j) {
+    if (!j.ok || !j.ledger || j.ledger.length === 0) { emptyBox('ledgerBox', 'Ledger is empty — no credits yet.'); return; }
+    var html = '<table><tr><th>TrxID</th><th>Amount</th><th>Balance after</th><th>When</th></tr>';
+    j.ledger.forEach(function (e) { html += '<tr><td>' + esc(e.trxid) + '</td><td>৳' + esc(e.amount) + '</td><td>৳' + esc(e.balance_after) + '</td><td>' + esc(e.created_at) + '</td></tr>'; });
+    document.getElementById('ledgerBox').innerHTML = html + '</table>';
+  });
+}
+function showDiag(id) {
+  api('/api/payments/' + id + '/diagnostics').then(function (j) {
+    if (!j.ok) { showMsg('Diagnostics failed: ' + j.error); return; }
+    var d = j.diagnostics;
+    document.getElementById('diagBox').innerHTML = '<p><b>' + esc(d.status) + '</b> — ' + esc(d.error_code || '') + '</p><p><b>BN:</b> ' + esc(d.what_bn) + ' ' + esc(d.why_bn) + ' ' + esc(d.what_to_do_bn) + '</p><p><b>EN:</b> ' + esc(d.what_en) + ' ' + esc(d.why_en) + ' ' + esc(d.what_to_do_en) + '</p><p class="muted">Module: ' + esc(d.module_failed || '-') + ' | Can retry: ' + (d.can_retry ? 'Yes' : 'No') + ' | Needs admin review: ' + (d.needs_admin_review ? 'Yes' : 'No') + '</p>';
+  });
+}
+function approvePay(id) {
+  api('/api/payments/' + id + '/approve', 'POST', {}).then(function (j) { showMsg(j.ok ? 'Approved.' + (j.already_credited ? ' (was already credited — no double credit)' : '') : 'Approve failed: ' + j.error); loadPayments(); loadAll(); });
+}
+function rejectPay(id) {
+  var r = prompt('Reject reason:');
+  if (r === null) { return; }
+  api('/api/payments/' + id + '/reject', 'POST', { reason: r || 'manual_reject' }).then(function (j) { showMsg(j.ok ? 'Rejected.' : 'Reject failed: ' + j.error); loadPayments(); });
+}
+function loadKeys() {
+  api('/api/api-keys').then(function (j) {
+    if (!j.ok || !j.keys || j.keys.length === 0) { emptyBox('keysBox', 'No API keys yet. Register an application first — each app gets its own key.'); return; }
+    var html = '<table><tr><th>Name</th><th>Prefix</th><th>App</th><th>Revoked</th><th>Actions</th></tr>';
+    j.keys.forEach(function (k) { html += '<tr><td>' + esc(k.name) + '</td><td>' + esc(k.prefix) + '...</td><td>' + esc(k.app_id) + '</td><td>' + (k.revoked ? 'Yes' : 'No') + '</td><td><button class="ghost" onclick="rotateKey(\'' + k.id + '\')">Rotate</button> <button class="danger" onclick="revokeKey(\'' + k.id + '\')">Revoke</button></td></tr>'; });
+    document.getElementById('keysBox').innerHTML = html + '</table>';
+  });
+}
+function rotateKey(id) {
+  api('/api/api-keys/' + id + '/rotate', 'POST', {}).then(function (j) {
+    if (!j.ok) { showMsg('Rotate failed: ' + j.error); return; }
+    showMsg('New API key (shown once — save it now): ' + j.api_key); loadKeys();
+  });
+}
+function revokeKey(id) {
+  api('/api/api-keys/' + id + '/revoke', 'POST', {}).then(function (j) { showMsg(j.ok ? 'Key revoked.' : 'Failed: ' + j.error); loadKeys(); });
+}
+function verifyExternal() {
+  var key = document.getElementById('v1Key').value;
+  var trx = document.getElementById('v1Trx').value;
+  fetch(API + '/api/v1/payments/' + encodeURIComponent(trx), { headers: { 'X-API-Key': key } }).then(function (r) { return r.json(); }).then(function (j) {
+    document.getElementById('v1Box').innerHTML = '<pre>' + esc(JSON.stringify(j, null, 2)) + '</pre>';
+  });
+}
+function addWebhook() {
+  var b = { url: document.getElementById('whUrl').value, app_id: document.getElementById('whApp').value, events: ['payment_matched', 'payment_verified'] };
+  api('/api/webhooks', 'POST', b).then(function (j) {
+    if (!j.ok) { showMsg('Webhook failed: ' + j.error); return; }
+    document.getElementById('whSecretBox').innerHTML = '<p><b>Webhook secret (shown once):</b><br><code>' + esc(j.webhook_secret) + '</code></p>';
+    loadWebhooks();
+  });
+}
+function loadWebhooks() {
+  api('/api/webhooks').then(function (j) {
+    if (!j.ok) { return; }
+    var html = '';
+    if (!j.webhooks || j.webhooks.length === 0) { html += '<div class="empty">No webhooks yet.</div>'; }
+    else {
+      html += '<table><tr><th>URL</th><th>Events</th><th>Enabled</th><th>Actions</th></tr>';
+      j.webhooks.forEach(function (w) { html += '<tr><td>' + esc(w.url) + '</td><td>' + esc(w.events.join(',')) + '</td><td>' + (w.enabled ? 'Yes' : 'No') + '</td><td><button class="ghost" onclick="testWebhook(\'' + w.id + '\')">Send test</button></td></tr>'; });
+      html += '</table>';
+    }
+    html += '<h3>Deliveries</h3>';
+    if (!j.deliveries || j.deliveries.length === 0) { html += '<div class="empty">No deliveries yet.</div>'; }
+    else {
+      html += '<table><tr><th>Event</th><th>HTTP</th><th>OK</th><th>Error</th><th>When</th></tr>';
+      j.deliveries.forEach(function (d) { html += '<tr><td>' + esc(d.event) + '</td><td>' + esc(d.status_code) + '</td><td>' + (d.ok ? 'Yes' : 'No') + '</td><td>' + esc(d.error || '') + '</td><td>' + esc(d.created_at) + '</td></tr>'; });
+      html += '</table>';
+    }
+    document.getElementById('whBox').innerHTML = html;
+  });
+}
+function testWebhook(id) {
+  api('/api/webhooks/' + id + '/test', 'POST', {}).then(function (j) { showMsg(j.ok ? 'Test sent. Deliveries: ' + JSON.stringify(j.deliveries) : 'Test failed: ' + j.error); loadWebhooks(); });
+}
+function addRule() {
+  var b = { name: document.getElementById('ruleName').value, when_event: document.getElementById('ruleWhen').value, conditions: [], then_action: document.getElementById('ruleThen').value };
+  api('/api/automation/rules', 'POST', b).then(function (j) { showMsg(j.ok ? 'Rule created.' : 'Failed: ' + j.error); loadRules(); });
+}
+function loadRules() {
+  api('/api/automation/rules').then(function (j) {
+    var html = '';
+    if (!j.ok || !j.rules || j.rules.length === 0) { html = '<div class="empty">No automation rules yet.</div>'; }
+    else {
+      html = '<table><tr><th>Name</th><th>When</th><th>Then</th><th>Enabled</th><th>Actions</th></tr>';
+      j.rules.forEach(function (r) { html += '<tr><td>' + esc(r.name) + '</td><td>' + esc(r.when_event) + '</td><td>' + esc(r.then_action) + '</td><td>' + (r.enabled ? 'Yes' : 'No') + '</td><td><button class="ghost" onclick="toggleRule(\'' + r.id + '\')">Toggle</button></td></tr>'; });
+      html += '</table>';
+    }
+    document.getElementById('ruleBox').innerHTML = html;
+  });
+  api('/api/automation/runs').then(function (j) {
+    if (!j.ok || !j.runs || j.runs.length === 0) { emptyBox('runBox', 'No automation runs yet.'); return; }
+    var html = '<table><tr><th>Rule</th><th>Event</th><th>Result</th><th>When</th></tr>';
+    j.runs.slice(0, 30).forEach(function (r) { html += '<tr><td>' + esc(r.rule_name) + '</td><td>' + esc(r.event) + '</td><td>' + esc(r.result) + '</td><td>' + esc(r.created_at) + '</td></tr>'; });
+    document.getElementById('runBox').innerHTML = html + '</table>';
+  });
+}
+function toggleRule(id) {
+  api('/api/automation/rules/' + id + '/toggle', 'POST', {}).then(function (j) { showMsg(j.ok ? 'Rule toggled.' : 'Failed: ' + j.error); loadRules(); });
+}
+function loadAnalytics() {
+  api('/api/analytics').then(function (j) {
+    if (!j.ok) { return; }
+    var a = j.analytics;
+    var html = '';
+    for (var k in a) { html += '<div class="stat"><b>' + esc(a[k]) + '</b><span>' + esc(k) + '</span></div>'; }
+    document.getElementById('analyticsGrid').innerHTML = html;
+  });
+}
+function loadNotif() {
+  api('/api/notifications').then(function (j) {
+    if (!j.ok || !j.notifications || j.notifications.length === 0) { emptyBox('notifBox', 'No notifications yet.'); return; }
+    var html = '';
+    j.notifications.forEach(function (n) {
+      var title = (lang === 'bn') ? n.title_bn : n.title_en;
+      var body = (lang === 'bn') ? n.body_bn : n.body_en;
+      html += '<div class="card" style="margin:6px 0"><b>' + esc(title) + '</b> ' + (n.read ? '' : '<span class="badge">NEW</span>') + '<br><span class="muted">' + esc(body) + ' — ' + esc(n.created_at) + '</span></div>';
+    });
+    document.getElementById('notifBox').innerHTML = html;
+  });
+}
+function readAllNotif() { api('/api/notifications/read-all', 'POST', {}).then(function () { loadNotif(); }); }
+function addTicket() {
+  var b = { subject: document.getElementById('tkSubject').value, message: document.getElementById('tkMsg').value, category: 'general', priority: 'normal' };
+  api('/api/support/tickets', 'POST', b).then(function (j) { showMsg(j.ok ? 'Ticket created.' : 'Failed: ' + j.error); loadTickets(); });
+}
+function loadTickets() {
+  api('/api/support/tickets').then(function (j) {
+    if (!j.ok || !j.tickets || j.tickets.length === 0) { emptyBox('ticketBox', 'No support tickets yet.'); return; }
+    var html = '';
+    j.tickets.forEach(function (t) {
+      html += '<div class="card" style="margin:6px 0"><b>' + esc(t.subject) + '</b> <span class="badge">' + esc(t.status) + '</span><br><span class="muted">' + esc(t.messages.length) + ' message(s) — ' + esc(t.created_at) + '</span><br><input id="reply-' + t.id + '" placeholder="Reply..."> <button class="ghost" onclick="replyTicket(\'' + t.id + '\')">Reply</button></div>';
+    });
+    document.getElementById('ticketBox').innerHTML = html;
+  });
+}
+function replyTicket(id) {
+  var m = document.getElementById('reply-' + id).value;
+  api('/api/support/tickets/' + id + '/reply', 'POST', { message: m }).then(function (j) { showMsg(j.ok ? 'Replied.' : 'Failed: ' + j.error); loadTickets(); });
+}
+function changePass() {
+  var b = { current_password: document.getElementById('cpOld').value, new_password: document.getElementById('cpNew').value };
+  api('/api/auth/change-password', 'POST', b).then(function (j) { showMsg(j.ok ? 'Password changed.' : 'Failed: ' + j.error); });
+}
+function loadSessions() {
+  api('/api/auth/sessions').then(function (j) {
+    if (!j.ok || !j.sessions || j.sessions.length === 0) { emptyBox('sessBox', 'No sessions.'); return; }
+    var html = '<table><tr><th>Created</th><th>Last seen</th><th>Current</th></tr>';
+    j.sessions.forEach(function (s) { html += '<tr><td>' + esc(s.created_at) + '</td><td>' + esc(s.last_seen) + '</td><td>' + (s.current ? 'Yes' : 'No') + '</td></tr>'; });
+    document.getElementById('sessBox').innerHTML = html + '</table>';
+  });
+}
+function loadSettings() {
+  api('/api/admin/settings').then(function (j) {
+    var box = document.getElementById('settingsBox');
+    if (!j.ok) { box.innerHTML = '<p class="muted">System settings are master_admin only (' + esc(j.error || '') + ').</p>'; return; }
+    var s = j.settings;
+    box.innerHTML = '<p>Auto-approve on SMS match: <b>' + (s.auto_approve ? 'ON' : 'OFF') + '</b> <button class="ghost" onclick="saveSettings({auto_approve:' + (!s.auto_approve) + '})">Toggle</button></p><p>Payment expiry: ' + esc(s.payment_expiry_minutes) + ' minutes</p><p>Maintenance mode: <b>' + (s.maintenance_mode ? 'ON' : 'OFF') + '</b> <button class="ghost" onclick="saveSettings({maintenance_mode:' + (!s.maintenance_mode) + '})">Toggle</button></p>';
+  });
+}
+function saveSettings(patch) {
+  api('/api/admin/settings', 'PUT', patch).then(function (j) { showMsg(j.ok ? 'Settings saved.' : 'Failed: ' + j.error); loadSettings(); });
+}
+function createUser() {
+  var b = { name: document.getElementById('nuName').value, email: document.getElementById('nuEmail').value, password: document.getElementById('nuPass').value, role: document.getElementById('nuRole').value };
+  api('/api/admin/users', 'POST', b).then(function (j) { showMsg(j.ok ? 'User created: ' + j.user.email + ' (' + j.user.role + ')' : 'Failed: ' + j.error); loadUsers(); });
+}
+function loadUsers() {
+  api('/api/admin/users').then(function (j) {
+    if (!j.ok || !j.users || j.users.length === 0) { emptyBox('usersBox', 'No users or no permission.'); return; }
+    var html = '<table><tr><th>Name</th><th>Email</th><th>Role</th><th>Created</th></tr>';
+    j.users.forEach(function (u) { html += '<tr><td>' + esc(u.name) + '</td><td>' + esc(u.email) + '</td><td>' + esc(u.role) + '</td><td>' + esc(u.created_at) + '</td></tr>'; });
+    document.getElementById('usersBox').innerHTML = html + '</table>';
+  });
+}
+function loadAudit() {
+  api('/api/admin/audit?limit=50').then(function (j) {
+    if (!j.ok || !j.audit || j.audit.length === 0) { emptyBox('auditBox', 'No audit entries yet.'); return; }
+    var html = '<table><tr><th>Action</th><th>Actor</th><th>Detail</th><th>When</th></tr>';
+    j.audit.forEach(function (a) { html += '<tr><td>' + esc(a.action) + '</td><td>' + esc(a.actor_id) + '</td><td>' + esc(a.detail) + '</td><td>' + esc(a.created_at) + '</td></tr>'; });
+    document.getElementById('auditBox').innerHTML = html + '</table>';
+  });
+}
+function sweep() {
+  api('/api/admin/payments/sweep', 'POST', {}).then(function (j) { document.getElementById('sweepBox').innerHTML = j.ok ? 'Expired: ' + esc(j.expired) : 'Failed: ' + esc(j.error); loadPayments(); });
+}
+function loadDevLogs() {
+  api('/api/admin/audit?limit=20').then(function (j) {
+    var box = document.getElementById('devLogBox');
+    if (!j.ok) { box.innerHTML = '<p class="muted">API logs need admin permission.</p>'; return; }
+    box.innerHTML = '<pre>' + esc(JSON.stringify(j.audit.slice(0, 10), null, 2)) + '</pre>';
+  });
+}
+applyLang();
+if (token) {
+  api('/api/auth/me').then(function (j) {
+    if (j.ok) { setLoggedIn(j.user); loadAll(); }
+    else { token = ''; localStorage.removeItem('nexus_token'); }
+  });
+}
+</script>
+</body>
+</html>
