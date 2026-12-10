@@ -29,7 +29,7 @@ var url = require('url');
 
 var PORT = parseInt(process.env.PORT || '3000', 10);
 var DATA_DIR = process.env.NEXUS_DATA_DIR || path.join(__dirname, 'data');
-var VERSION = '1.1.0-phase1';
+var VERSION = '1.2.0-push';
 
 try { fs.mkdirSync(DATA_DIR, { recursive: true }); } catch (e) {}
 
@@ -362,6 +362,62 @@ function deliverWebhook(appId, event, payment, onlyHook) {
     req.end(body);
   });
   return hooks.length;
+}
+
+/* ---------------- instant push (v1.2.0) ----------------
+ * Server-to-server push to a connected app backend (e.g. KBD), so a
+ * match is acted on within seconds instead of waiting for the app's
+ * next poll/tick. Configured purely by env, so it survives the
+ * ephemeral-disk data wipes that delete panel-registered webhooks:
+ *   NEXUS_PUSH_URL    — e.g. https://kbd-esports-backend.onrender.com/nexus/webhook
+ *   NEXUS_PUSH_SECRET — shared secret; when set, the push is signed
+ *     exactly like a registered webhook (X-Nexus-Signature:
+ *     sha256=HMAC-SHA256(SHA256(secret), raw_body)). When unset the
+ *     push is sent unsigned — the receiver MUST re-verify the payment
+ *     against Nexus with its own API key before acting (KBD does).
+ * The push is only a trigger, never a credit decision: Nexus never
+ * trusts it, and the receiver never trusts it either. A failed push
+ * is logged, never reported as success, and never breaks the request
+ * that triggered it — the app's poll/tick remains the safety net. */
+function deliverPushEvent(event, payment) {
+  var pushUrl = String(process.env.NEXUS_PUSH_URL || '').trim();
+  if (!pushUrl) { return 0; }
+  var body = JSON.stringify({ event: event, app_id: payment ? payment.app_id : null,
+    payment: payment ? { id: payment.id, provider: payment.provider, trxid: payment.trxid,
+      amount: payment.amount, status: payment.status, credited: !!payment.credited } : null,
+    sent_at: nowIso() });
+  var headers = { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body),
+    'X-Nexus-Event': event };
+  var secret = String(process.env.NEXUS_PUSH_SECRET || '');
+  if (secret) {
+    var keyHex = crypto.createHash('sha256').update(secret, 'utf8').digest('hex');
+    headers['X-Nexus-Signature'] = 'sha256=' + crypto.createHmac('sha256', keyHex).update(body, 'utf8').digest('hex');
+  }
+  var u;
+  try { u = url.parse(pushUrl); } catch (e) { console.error('[nexus-push] bad NEXUS_PUSH_URL'); return 0; }
+  var isHttps = u.protocol === 'https:';
+  var lib = isHttps ? https : http;
+  var req = lib.request({ hostname: u.hostname, port: u.port || (isHttps ? 443 : 80),
+    path: u.path || '/', method: 'POST', headers: headers, timeout: 5000 }, function (resp) {
+    if (resp.statusCode < 200 || resp.statusCode >= 300) {
+      console.error('[nexus-push] ' + event + ' -> ' + pushUrl + ' HTTP ' + resp.statusCode);
+    }
+    resp.resume();
+  });
+  req.on('timeout', function () { try { req.destroy(new Error('timeout')); } catch (e) {} console.error('[nexus-push] ' + event + ' timeout'); });
+  req.on('error', function (err) { console.error('[nexus-push] ' + event + ' error: ' + String(err && err.message || err)); });
+  req.end(body);
+  return 1;
+}
+
+/* Fire BOTH push channels for one payment event: panel-registered
+ * webhooks (if any) AND the env-configured app-backend push. One call
+ * site per transition, so no event is ever fired twice on one channel
+ * or silently dropped on the other. */
+function notifyPaymentEvent(event, payment) {
+  if (!payment) { return; }
+  deliverWebhook(payment.app_id, event, payment);
+  deliverPushEvent(event, payment);
 }
 
 module.exports = { parseSms: parseSms, validateTrxId: validateTrxId, normPhone: normPhone, TRX: TRX, emptyDb: emptyDb };
@@ -871,7 +927,14 @@ function route(req, res, body) {
             notify(p.user_id, 'payment_matched', 'পেমেন্ট মিলেছে', 'Payment matched',
               'TrxID ' + p.trxid + ' — ৳' + p.amount + (p.credited ? ' ওয়ালেটে জমা হয়েছে।' : ' অনুমোদনের অপেক্ষায়।'),
               'TrxID ' + p.trxid + ' — ৳' + p.amount + (p.credited ? ' credited to wallet.' : ' awaiting approval.'), p.id);
-            deliverWebhook(p.app_id, 'payment_matched', p);
+            /* v1.2.0: push immediately — the connected app acts on the
+             * match within seconds instead of waiting for its tick. */
+            notifyPaymentEvent('payment_matched', p);
+          } else {
+            /* Mismatch (amount/sender/receiver): push too, so the app
+             * can flag it for manual review right away instead of at
+             * the next tick. The app never approves on a mismatch. */
+            notifyPaymentEvent('payment_failed', p);
           }
         }
       }
@@ -910,6 +973,7 @@ function route(req, res, body) {
       pay.status = 'REJECTED'; pay.reject_reason = v.reason; pay.error_code = 'INVALID_TRXID';
       db.payments.push(pay);
       audit(aPc.user.id, 'payment.rejected_invalid_trxid', 'payments/' + pay.id, provider + ' ' + trxid + ' invalid format');
+      notifyPaymentEvent('payment_failed', pay);
       saveDb(); return ok(res, { payment: pay });
     }
     var dup = null;
@@ -920,12 +984,18 @@ function route(req, res, body) {
       pay.status = 'REJECTED'; pay.reject_reason = 'duplicate_trxid'; pay.error_code = 'DUPLICATE_TRXID';
       db.payments.push(pay);
       audit(aPc.user.id, 'payment.rejected_duplicate', 'payments/' + pay.id, provider + ' ' + trxid + ' already used by ' + dup.id);
+      notifyPaymentEvent('payment_failed', pay);
       saveDb(); return ok(res, { payment: pay });
     }
     db.payments.push(pay);
     /* An SMS may already have arrived before the request was created. */
     var m2 = matchExistingSms(pay);
     if (m2) { pay.updated_at = nowIso(); }
+    /* v1.2.0: a create-time match used to fire NOTHING — the connected
+     * app only learned about it at its next tick (up to 10 min later).
+     * Push now, exactly like an SMS-time match. */
+    if (m2 && pay.status === 'SMS_MATCHED') { notifyPaymentEvent('payment_matched', pay); }
+    else if (m2) { notifyPaymentEvent('payment_failed', pay); }
     runAutomation('payment_created', pay, null);
     audit(aPc.user.id, 'payment.create', 'payments/' + pay.id, provider + ' ' + trxid + ' ৳' + amount + ' -> ' + pay.status);
     saveDb();
@@ -964,7 +1034,7 @@ function route(req, res, body) {
     if (cr.credited) { pa.credited = true; pa.credited_at = nowIso(); }
     pa.status = 'SMS_MATCHED'; pa.updated_at = nowIso(); pa.verification_method = pa.verification_method || 'manual_approve';
     notify(pa.user_id, 'payment_verified', 'পেমেন্ট অনুমোদিত', 'Payment approved', 'TrxID ' + pa.trxid + ' — ৳' + pa.amount + ' জমা হয়েছে।', 'TrxID ' + pa.trxid + ' — ৳' + pa.amount + ' credited.', pa.id);
-    deliverWebhook(pa.app_id, 'payment_verified', pa);
+    notifyPaymentEvent('payment_verified', pa);
     audit(aPa.user.id, 'payment.approve', 'payments/' + pa.id, 'approved by ' + aPa.user.email + (cr.already ? ' (already credited, no double credit)' : ''));
     saveDb(); return ok(res, { payment: pa, already_credited: cr.already });
   }
@@ -977,6 +1047,7 @@ function route(req, res, body) {
     if (prj.credited) { return err(res, 400, 'already_credited_cannot_reject'); }
     prj.status = 'REJECTED'; prj.reject_reason = String(body.reason || 'manual_reject'); prj.error_code = 'MANUAL_REJECT'; prj.updated_at = nowIso();
     runAutomation('payment_failed', prj, null);
+    notifyPaymentEvent('payment_failed', prj);
     audit(aPrj.user.id, 'payment.reject', 'payments/' + prj.id, 'rejected: ' + prj.reject_reason);
     saveDb(); return ok(res, { payment: prj });
   }
@@ -1163,6 +1234,7 @@ function route(req, res, body) {
         pay.status = 'REJECTED'; pay.reject_reason = v.reason; pay.error_code = 'INVALID_TRXID';
         db.payments.push(pay);
         audit(ak.key.user_id, 'payment.rejected_invalid_trxid', 'payments/' + pay.id, provider + ' ' + trxid + ' invalid format (v1)');
+        notifyPaymentEvent('payment_failed', pay);
         saveDb(); return ok(res, { payment: pay });
       }
       var dup = null;
@@ -1173,12 +1245,17 @@ function route(req, res, body) {
         pay.status = 'REJECTED'; pay.reject_reason = 'duplicate_trxid'; pay.error_code = 'DUPLICATE_TRXID';
         db.payments.push(pay);
         audit(ak.key.user_id, 'payment.rejected_duplicate', 'payments/' + pay.id, provider + ' ' + trxid + ' already used by ' + dup.id + ' (v1)');
+        notifyPaymentEvent('payment_failed', pay);
         saveDb(); return ok(res, { payment: pay });
       }
       db.payments.push(pay);
       /* An SMS may already have arrived before the request was created. */
       var m2 = matchExistingSms(pay);
       if (m2) { pay.updated_at = nowIso(); }
+      /* v1.2.0: push a create-time match immediately (see session
+       * create above) — without this the app waited for its tick. */
+      if (m2 && pay.status === 'SMS_MATCHED') { notifyPaymentEvent('payment_matched', pay); }
+      else if (m2) { notifyPaymentEvent('payment_failed', pay); }
       runAutomation('payment_created', pay, null);
       audit(ak.key.user_id, 'payment.create', 'payments/' + pay.id, provider + ' ' + trxid + ' ৳' + amount + ' -> ' + pay.status + ' (v1)');
       saveDb();
