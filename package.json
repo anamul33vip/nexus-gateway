@@ -1,0 +1,1 @@
+{"description":"NEXUS GATEWAY Phase 1 — universal cloud SMS + payment verification backend and web panels (zero dependencies)","engines":{"node":">=16"},"license":"UNLICENSED","main":"server.js","name":"nexus-gateway","private":true,"scripts":{"start":"node server.js","test":"node test_nexus.js"},"version":"1.0.0-phase1"}
